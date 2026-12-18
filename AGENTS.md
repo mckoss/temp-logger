@@ -26,6 +26,8 @@ Follow Mike's global AGENTS.md guidance. This repository adds:
 - Memory is sampled every five seconds and stored in GB. Used memory is app +
   wired + compressed (Activity Monitor's definition), never total minus free.
 
+- Chart readouts (tooltip and shared cursor) appear on click or tap only, hold
+  five seconds, then fade over half a second. Do not reintroduce hover tooltips.
 - Chart groups stack temperature, utilization, memory, fans, and power. Each plot must have only one
   y-axis; keep plot edges/time bounds aligned and time ticks on the bottom only.
 - Power is an explicitly labeled PD0R input-rail estimate, not wall consumption.
