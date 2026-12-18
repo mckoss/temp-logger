@@ -11,7 +11,7 @@
   <header class="topbar">
     <div class="title">
       <h1>Mac <span class="accent">Thermals</span></h1>
-      <p class="subtitle"><span id="app-version"></span> &middot; temperature &amp; fan history &middot; <span id="sample-info">&mdash;</span></p>
+      <p class="subtitle"><span id="app-version"></span> &middot; temperature, fan &amp; memory history &middot; <span id="sample-info">&mdash;</span></p>
     </div>
     <div class="header-controls">
       <a class="btn nav-link" href="/status">Status</a>
@@ -46,6 +46,11 @@
         <div class="workload-heading"><h2>GPU</h2><span id="gpu-live-value">—</span></div>
         <meter id="gpu-live-meter" min="0" max="100" value="0" aria-label="GPU percent of maximum workload" hidden></meter>
         <span class="fine">% of maximum GPU workload</span>
+      </div>
+      <div class="workload-gauge">
+        <div class="workload-heading"><h2>Memory</h2><span id="mem-live-value">—</span></div>
+        <meter id="mem-live-meter" min="0" max="100" value="0" aria-label="Memory used of installed memory" hidden></meter>
+        <span id="mem-live-note" class="fine">app + wired + compressed memory</span>
       </div>
     </section>
     <p id="workload-info" class="fine" role="status"></p>

@@ -20,8 +20,10 @@ Follow Mike's global AGENTS.md guidance. This repository adds:
 - Stored temperatures and API temperatures are Celsius; F/C is display-only.
 - Workload is sampled in memory every second; summaries persist at the thermal
   interval. CPU percentages are normalized across all cores.
+- Memory is sampled every five seconds and stored in GB. Used memory is app +
+  wired + compressed (Activity Monitor's definition), never total minus free.
 
-- Chart groups stack temperature, utilization, fans, and power. Each plot must have only one
+- Chart groups stack temperature, utilization, memory, fans, and power. Each plot must have only one
   y-axis; keep plot edges/time bounds aligned and time ticks on the bottom only.
 - Power is an explicitly labeled PD0R input-rail estimate, not wall consumption.
   Integrate valid observations only; preserve coverage/gaps in energy totals.

@@ -328,7 +328,7 @@ table.stats td { white-space: nowrap; }
 #temperature-units button { min-height: 36px; min-width: 40px; }
 #temperature-units button:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
 
-.workload-live { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.workload-live { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .workload-gauge { padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); min-width: 0; }
 .workload-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .workload-heading h2 { font-size: 1rem; margin: 0; }
@@ -339,7 +339,7 @@ table.stats td { white-space: nowrap; }
 .workload-gauge meter::-moz-meter-bar { background: var(--amber); }
 .workload-gauge .fine { display: block; }
 #workload-info { margin: -0.5rem 0 0; }
-@media (max-width: 640px) { .workload-gauge { padding: 0.75rem; } .workload-heading span { font-size: 1.15rem; } }
+@media (max-width: 640px) { .workload-live { grid-template-columns: repeat(2, minmax(0, 1fr)); } .workload-gauge:nth-child(3) { grid-column: 1 / -1; } .workload-gauge { padding: 0.75rem; } .workload-heading span { font-size: 1.15rem; } }
 
 .nav-link { text-decoration: none; display: inline-block; }
 .status-details { display: grid; grid-template-columns: auto 1fr; gap: 0.75rem 1.5rem; }
@@ -370,6 +370,7 @@ select { background: var(--panel); color: var(--text); border: 1px solid var(--b
 .sensor-range { font-size: 12px; color: var(--muted); margin-top: 6px; }
 
 .plot-utilization .chart-wrap { height: 150px; }
+.plot-memory .chart-wrap { height: 150px; }
 
 .card .temp, .card .thermal-zone { color: var(--zone-color, var(--text)); }
 #zone-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-top: 0.5rem; }

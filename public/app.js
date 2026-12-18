@@ -3,7 +3,7 @@
 
 const ZONE_COLORS = ['#32d74b', '#ffdd00', '#ff9500', '#ff453a'];
 const PALETTE = ['#ffb020', '#ff5d5d', '#4dd0e1', '#9ccc65', '#ba68c8', '#f48fb1', '#4db6ac', '#90a4ff'];
-const SENSOR_ORDER = ['cpu', 'gpu', 'fan1', 'fan2', 'fan3', 'fan4', 'cpu_load', 'cpu_peak', 'gpu_load', 'gpu_peak'];
+const SENSOR_ORDER = ['cpu', 'gpu', 'fan1', 'fan2', 'fan3', 'fan4', 'cpu_load', 'cpu_peak', 'gpu_load', 'gpu_peak', 'mem_used', 'mem_peak', 'swap_used'];
 const RANGES = [
   { label: '1H', ms: 3600e3 },
   { label: '6H', ms: 6 * 3600e3 },
@@ -30,6 +30,7 @@ let currentReadings = [];
 let rangeStats = null;
 let thermalStatus = null;
 let storageIntervalMs = 300000;
+let memoryTotalGb = null;
 let zoneBounds = [60, 80, 95];
 try {
   const saved = JSON.parse(localStorage.getItem('temp-logger.zone-bounds'));
@@ -225,9 +226,11 @@ const temperatureZones = {
 };
 
 // Independent vertical scales, with exactly aligned plot areas and time bounds.
-const GROUP_KINDS = ['temperature', 'utilization', 'fans', 'power'];
+const GROUP_KINDS = ['temperature', 'utilization', 'memory', 'fans', 'power'];
+const SENSOR_KINDS = ['temperature', 'utilization', 'memory', 'fans'];
+const KIND_TITLES = { temperature: 'Temperatures', utilization: 'CPU / GPU utilization', memory: 'Memory', fans: 'Fans', power: 'Power' };
 const chartId = (group, kind) => kind === 'temperature' ? `${group}-chart` : `${group}-${kind}`;
-const groupSensors = kind => sensorList.filter(sensor => kind === 'temperature' ? ['cpu', 'gpu'].includes(sensor) : kind === 'utilization' ? ['cpu_load', 'gpu_load'].includes(sensor) : sensorUnit(sensor) === 'RPM');
+const groupSensors = kind => sensorList.filter(sensor => kind === 'temperature' ? ['cpu', 'gpu'].includes(sensor) : kind === 'utilization' ? ['cpu_load', 'gpu_load'].includes(sensor) : kind === 'memory' ? ['mem_used', 'swap_used'].includes(sensor) : sensorUnit(sensor) === 'RPM');
 const cursorTimes = {};
 const sharedCursor = {
   id: 'sharedCursor',
@@ -272,7 +275,7 @@ function chartOptions(group, kind) {
     type: 'linear', position: 'left', afterFit: scale => { scale.width = 92; },
     ticks: { color: '#8b949e', maxTicksLimit: kind === 'temperature' ? 7 : 4, callback: value => kind === 'power' && trends ? value.toLocaleString(undefined, { maximumSignificantDigits: 3 }) : Number(value.toFixed(2)).toLocaleString() },
     grid: { color: 'rgba(48,54,61,0.55)' },
-    title: { display: true, color: '#8b949e', text: kind === 'temperature' ? `Temperature (${temperatureUnit}) · Temp Zones` : kind === 'utilization' ? 'Utilization (%)' : kind === 'fans' ? 'Fans (RPM)' : trends ? 'Energy (kWh)' : 'Power (W)' },
+    title: { display: true, color: '#8b949e', text: kind === 'temperature' ? `Temperature (${temperatureUnit}) · Temp Zones` : kind === 'utilization' ? 'Utilization (%)' : kind === 'memory' ? 'Memory (GB)' : kind === 'fans' ? 'Fans (RPM)' : trends ? 'Energy (kWh)' : 'Power (W)' },
   };
   if (kind === 'temperature') {
     y.suggestedMin = displayValue(30, '°C'); y.suggestedMax = displayValue(80, '°C');
@@ -323,10 +326,15 @@ function buildChartBlocks() {
     for (const kind of GROUP_KINDS) {
       const id = chartId(group, kind), trends = group === 'trend';
       const zone = document.createElement('div'); zone.className = `plot-zone plot-${kind}`;
-      zone.innerHTML = `<div class="plot-heading"><h3>${kind === 'temperature' ? 'Temperatures' : kind === 'utilization' ? 'CPU / GPU utilization' : kind === 'fans' ? 'Fans' : 'Power'}</h3><div class="chip-legend" id="chips-${group}-${kind}"></div></div><div class="chart-wrap"><canvas id="${id}" role="img" aria-label="${trends ? 'Long-term' : 'Real-time'} ${kind}"></canvas><div id="${id}-empty" class="chart-empty hidden">No readings in this period</div></div>`;
+      zone.innerHTML = `<div class="plot-heading"><h3>${KIND_TITLES[kind]}</h3><div class="chip-legend" id="chips-${group}-${kind}"></div></div><div class="chart-wrap"><canvas id="${id}" role="img" aria-label="${trends ? 'Long-term' : 'Real-time'} ${kind}"></canvas><div id="${id}-empty" class="chart-empty hidden">No readings in this period</div></div>`;
       if (kind === 'utilization') {
         const note = document.createElement('p'); note.className = 'fine';
         note.textContent = trends ? 'Daily averages and min–max bands of saved interval averages · 100% CPU = all cores busy' : 'Recent one-second samples · earlier five-minute averages · 100% CPU = all cores busy';
+        zone.querySelector('.plot-heading').after(note);
+      }
+      if (kind === 'memory') {
+        const note = document.createElement('p'); note.className = 'fine';
+        note.textContent = trends ? 'Daily averages and min–max bands of saved interval averages · used = app + wired + compressed memory' : 'Recent five-second samples · earlier five-minute averages · used = app + wired + compressed memory';
         zone.querySelector('.plot-heading').after(note);
       }
       container.appendChild(zone);
@@ -384,6 +392,8 @@ function updatePlot(group, kind, from, to, datasets) {
   entry.chart.options.scales.x.min = from; entry.chart.options.scales.x.max = to;
   entry.rangeExtent = datasets.flatMap(dataset => dataset.data.flatMap(point => [point.low, point.high])).filter(Number.isFinite);
   $(`${id}-empty`).classList.toggle('hidden', datasets.some(dataset => dataset.data.some(point => point.y != null)));
+  // Scale to installed memory so headroom is visible; grow only if swap exceeds it.
+  if (kind === 'memory' && memoryTotalGb) entry.chart.options.scales.memory.max = Math.max(memoryTotalGb, ...datasets.flatMap(dataset => dataset.data.map(point => point.y)).filter(Number.isFinite));
   setChartDatasets(entry, datasets);
 }
 function mergeLive(points, live, from, to) {
@@ -401,7 +411,7 @@ async function refreshHistory() {
       fetch(`/api/power?from=${from}&to=${to}`).then(res => res.json()),
     ]);
     if (request !== historyRequest) return;
-    for (const kind of ['temperature', 'utilization', 'fans']) {
+    for (const kind of SENSOR_KINDS) {
       updatePlot('history', kind, from, to, groupSensors(kind).map(sensor => {
         const points = mergeLive(history.series[sensor] || [], live.series[sensor], from, to);
         const bounds = {};
@@ -442,7 +452,7 @@ async function refreshTrends() {
       fetch(`/api/power?from=${from}&to=${to}&bucket=${bucket}`).then(res => res.json()),
     ]);
     if (request !== trendRequest) return;
-    for (const kind of ['temperature', 'utilization', 'fans']) {
+    for (const kind of SENSOR_KINDS) {
       const datasets = [];
       for (const sensor of groupSensors(kind)) {
         const points = aggregate.series[sensor] || [];
@@ -575,11 +585,37 @@ async function refreshLiveWorkload() {
 }
 refreshLiveWorkload();
 
+function renderLiveMemory(status) {
+  const stale = !status.lastSampleAt || Date.now() - status.lastSampleAt > Math.max(15000, status.intervalMs * 3);
+  const value = status.current?.used;
+  const available = !stale && Number.isFinite(value);
+  $('mem-live-value').textContent = available ? `${value.toFixed(1)} GB` : 'Unavailable';
+  const meter = $('mem-live-meter');
+  meter.hidden = !available || !status.totalGb;
+  if (!meter.hidden) { meter.max = status.totalGb; meter.value = Math.min(value, status.totalGb); }
+  const swap = status.current?.swap;
+  $('mem-live-note').textContent = status.totalGb ? `of ${status.totalGb.toLocaleString()} GB installed${available && Number.isFinite(swap) ? ` · swap ${swap.toFixed(1)} GB` : ''}` : 'app + wired + compressed memory';
+}
+
+async function refreshLiveMemory() {
+  try {
+    const response = await fetch('/api/memory', { cache: 'no-store' });
+    if (!response.ok) throw new Error('Memory unavailable');
+    renderLiveMemory(await response.json());
+  } catch {
+    renderLiveMemory({ current: {}, lastSampleAt: null });
+  } finally {
+    setTimeout(refreshLiveMemory, 5000);
+  }
+}
+refreshLiveMemory();
+
 async function refreshStatus() {
   const res = await fetch('/api/status');
   const status = await res.json();
   updatePill(status);
   storageIntervalMs = status.intervalMs;
+  if (status.memory?.totalGb) memoryTotalGb = status.memory.totalGb;
   $('app-version').textContent = `v${status.version}`;
   $('sample-info').textContent =
     status.backend === 'none'
