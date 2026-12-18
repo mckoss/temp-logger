@@ -1,6 +1,7 @@
 # Mac Thermals
 
-Records your Apple Silicon Mac's CPU/GPU temperatures and fan speeds in SQLite,
+Records your Apple Silicon Mac's CPU/GPU temperatures, fan speeds, workload, and
+memory use in SQLite,
 with a local dashboard for history, min/max/average trends, and range statistics.
 
 ## Install and run
@@ -47,10 +48,10 @@ instructions; real mode never silently substitutes demo data.
 
 ## Dashboard
 
-- Current CPU/GPU temperature cards and live CPU/GPU utilization meters.
+- Current CPU/GPU temperature cards and live CPU, GPU, and memory meters.
 - Header °C/°F toggle updates all temperature displays and remembers your choice
   in this browser. Stored readings and API values always remain in Celsius.
-- Two groups, each stacking **Temperatures → Utilization → Fans → Power**. Every plot has
+- Two groups, each stacking **Temperatures → Utilization → Memory → Fans → Power**. Every plot has
   exactly one independent y-axis. Plot edges and time limits align; only the
   bottom plot displays the time axis. Hovering shares a vertical cursor.
 - Real time: five-second live updates, one hour of in-memory recent readings,
@@ -59,7 +60,7 @@ instructions; real mode never silently substitutes demo data.
 - Long-term trends: temperature/fan min/max bands and average lines over 7D–90D,
   with daily or Monday-start weekly kWh bars. Pale bars mark incomplete periods;
   tooltips include average watts and measured coverage. Missing periods remain blank.
-- Sensor chips toggle temperature, utilization, and fan series. CPU/GPU workload
+- Sensor chips toggle temperature, utilization, memory, and fan series. CPU/GPU workload
   also appears in the live meters and range statistics.
 - Current/min/max/average/sample count per sensor.
 - App version from `package.json`, displayed in the header and `/api/status`.
@@ -139,6 +140,21 @@ lose the unfinished interval. The Fahrenheit toggle does not change percentages,
 RPM, stored temperatures, or API temperature values.
 
 `GET /api/workload` provides live workload, core count, timestamp, and errors.
+
+### Memory
+
+The Memory meter and plot show memory used in GB, sampled every five seconds
+from macOS's built-in `vm_stat`. Used memory is app memory + wired + compressed,
+matching Activity Monitor's "Memory Used"; cached files and free pages are
+excluded because macOS reclaims them on demand. Swap used comes from
+`sysctl vm.swapusage` and shares the plot's single GB axis, which is scaled to
+installed memory. No additional package or sudo is required.
+
+Each storage interval saves `mem_used` (average), `mem_peak` (highest sample),
+and `swap_used` (average) with `GB` metadata. Live samples stay in memory only.
+A failed read shows unavailable, not zero. Other platforms report total minus
+free memory and no swap. History begins with v1.6.0; earlier periods are empty.
+`GET /api/memory` provides the live reading, installed memory, timestamp, and errors.
 The Status page (`/status`) confirms the server process is reachable, shows PID,
 uptime, last saved sample, and errors. `GET /api/activity` returns the last 30
 local calendar days, including today and zero-filled days, with sampling-cycle
@@ -236,7 +252,7 @@ the uncommitted interval. The existing temperature database and Celsius values
 remain unchanged. Power readings need the built native helper on macOS; demo
 mode uses synthetic power and works without the helper on Linux.
 
-- `GET /api/live`: recent in-memory temperature/utilization/fan/power series and power health.
+- `GET /api/live`: recent in-memory temperature/utilization/memory/fan/power series and power health.
 - `GET /api/power?from=...&to=...&bucket=day|week`: saved intervals and calendar
   energy totals, average watts, measured milliseconds, coverage, and partial flags.
 - `/status` and `/api/status` include power sensor availability.

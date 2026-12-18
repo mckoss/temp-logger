@@ -18,6 +18,7 @@ import { createPowerMonitor, aggregateEnergy } from './lib/power.js';
 import { createThermalMonitor } from './lib/thermal.js';
 import { createLogger } from './lib/logger.js';
 import { createWorkloadMonitor, WORKLOAD_META } from './lib/workload.js';
+import { createMemoryMonitor, MEMORY_META } from './lib/memory.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -39,14 +40,16 @@ const thermal = createThermalMonitor({ backend: thermalBackend, demo: DEMO, onSa
 } });
 const power = createPowerMonitor({ intervalMs: Math.min(1000, INTERVAL_MS), demo: DEMO });
 const workload = createWorkloadMonitor({ intervalMs: Math.min(1000, INTERVAL_MS), demo: DEMO });
+const memory = createMemoryMonitor({ intervalMs: Math.min(5000, INTERVAL_MS), demo: DEMO });
 const backend = {
   ...thermalBackend,
-  meta: { ...thermalBackend.meta, ...WORKLOAD_META },
+  meta: { ...thermalBackend.meta, ...WORKLOAD_META, ...MEMORY_META },
   async sample() {
     db.insertPower(await power.flush());
     const temperatures = await thermal.sample();
     const load = await workload.flush();
-    return { readings: { ...temperatures.readings, ...load.readings }, meta: { ...temperatures.meta, ...load.meta } };
+    const mem = await memory.flush();
+    return { readings: { ...temperatures.readings, ...load.readings, ...mem.readings }, meta: { ...temperatures.meta, ...load.meta, ...mem.meta } };
   },
 };
 const logger = createLogger({
@@ -91,6 +94,7 @@ app.get('/api/status', asyncHandler(async (req, res) => {
     version,
     pid: process.pid,
     workload: workload.status(),
+    memory: memory.status(),
     thermal: thermal.status(),
     power: power.status(),
     rows: db.rowCount(),
@@ -124,6 +128,9 @@ app.get('/api/live', (req, res) => {
   for (const sensor of ['cpu', 'gpu']) {
     series[`${sensor}_load`] = recentWorkload.map(row => ({ ts: row.ts, value_c: row[sensor] }));
   }
+  const recentMemory = memory.recent();
+  series.mem_used = recentMemory.map(row => ({ ts: row.ts, value_c: row.used }));
+  series.swap_used = recentMemory.map(row => ({ ts: row.ts, value_c: row.swap }));
   for (const sample of liveThermals) for (const [sensor, value_c] of Object.entries(sample.readings)) {
     (series[sensor] ||= []).push({ ts: sample.ts, value_c });
   }
@@ -144,6 +151,10 @@ app.get('/api/thermal', (req, res) => {
 
 app.get('/api/workload', (req, res) => {
   res.set('Cache-Control', 'no-store').json(workload.status());
+});
+
+app.get('/api/memory', (req, res) => {
+  res.set('Cache-Control', 'no-store').json(memory.status());
 });
 
 app.get('/api/current', asyncHandler(async (req, res) => {
@@ -201,6 +212,7 @@ app.use((err, req, res, next) => {
 const server = app.listen(PORT, HOST, () => {
   power.start();
   workload.start();
+  memory.start();
   thermal.start();
   logger.start();
   console.log(`[temp-logger] backend : ${backend.name}`);
@@ -213,6 +225,7 @@ server.on('error', async err => {
   clearInterval(purgeTimer);
   await logger.stop();
   await workload.stop();
+  await memory.stop();
   await thermal.stop();
   await power.stop();
   db.close();
@@ -227,6 +240,7 @@ async function shutdown() {
   clearInterval(purgeTimer);
   await logger.stop();
   await workload.stop();
+  await memory.stop();
   await thermal.stop();
   await power.stop();
   db.insertPower(await power.flush());

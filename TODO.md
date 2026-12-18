@@ -22,7 +22,7 @@ These are possible follow-ups, not changes promised or approved for this session
 - Store temperatures in Celsius; Fahrenheit is display-only.
 - Show mapped-sensor averages in cards, smaller sensor min–max ranges below,
   and min–max whiskers on temperature plots.
-- Both chart groups stack temperatures, utilization, fans, and power with one
+- Both chart groups stack temperatures, utilization, memory, fans, and power with one
   y-axis per panel and aligned time bounds. Never reintroduce dual y-axes.
 - CPU utilization is normalized across all cores; retain one-second live samples
   in memory and save five-minute averages/peaks. Missing data is not zero.
