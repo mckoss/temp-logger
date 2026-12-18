@@ -37,9 +37,14 @@ async function refresh() {
     $('process-power').textContent = status.power?.current ? `${status.power.current.watts.toFixed(1)} W · estimated input rail` : (status.power?.lastError || 'Unavailable');
     const sources = status.thermal?.latest?.sources;
     $('process-temperature-sources').textContent = sources ? Object.entries(sources).map(([sensor, source]) => `${sensor.toUpperCase()}: average of ${source.count} mapped sensors; hottest ${source.key || 'unavailable'}; ${Object.entries(source.values || {}).map(([key, value]) => `${key}: ${value.toFixed(1)}°C`).join(', ')}`).join(' / ') : 'Provided by sensor backend';
+    const remote = status.remote;
+    const remoteLinks = remote?.enabled ? [remote.nameUrl, ...remote.urls].filter(Boolean) : [];
+    $('process-remote').replaceChildren(...(remoteLinks.length
+      ? [`${remote.scope} · `, ...remoteLinks.flatMap((url, index) => { const link = document.createElement('a'); link.href = url; link.textContent = url; return index ? [' · ', link] : [link]; })]
+      : [!remote?.enabled ? 'Off' : remote.error || `Waiting for Tailscale · port ${remote.port}`]));
     $('process-thermal').textContent = status.thermal?.state?.label || 'Unavailable';
     $('process-backend').textContent = status.backendLabel;
-    $('process-error').textContent = [status.lastError, status.workload?.lastError, status.thermal?.stateError, status.thermal?.sensorError, status.power?.lastError].filter(Boolean).join(' · ');
+    $('process-error').textContent = [status.lastError, status.workload?.lastError, status.thermal?.stateError, status.thermal?.sensorError, status.power?.lastError, status.remote?.error].filter(Boolean).join(' · ');
     $('status-checked').textContent = `Confirmed at ${new Date().toLocaleTimeString()} · updates every 5 seconds`;
   } catch {
     $('process-status').className = 'pill error';

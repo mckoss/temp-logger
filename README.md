@@ -71,13 +71,16 @@ instructions; real mode never silently substitutes demo data.
 | --- | --- | --- |
 | `HOST` | `127.0.0.1` | Bind address; set `0.0.0.0` to expose on your network |
 | `PORT` | `49173` | HTTP port (1–65535) |
+| `REMOTE_PORT` | `7777` (demo: `0`) | Port for other devices on your Tailscale network; `0` turns it off |
+| `REMOTE_HOST` | Tailscale addresses | Address for the remote port; set `0.0.0.0` to expose on your network |
 | `INTERVAL_MS` | `300000` (demo: `5000`) | Sample interval in milliseconds |
 | `DB_PATH` | `data/temps.db` (demo: `data/demo.db`) | SQLite path; `:memory:` for disposable runs |
 | `RETENTION_DAYS` | `90` | Retention window, purged hourly |
 
 Invalid numeric configuration fails at startup. Slow samples never overlap;
 shutdown waits for the active sample before closing SQLite. The app has no
-authentication and binds only to loopback by default.
+authentication. By default it listens on loopback and, when Tailscale is
+connected, on this Mac's Tailscale address (see Remote access).
 
 ## API
 
@@ -93,6 +96,29 @@ Omit parameters for defaults; empty or invalid numeric parameters return JSON
 HTTP 400. `maxPoints` must be an integer from 1 to 5000. Aggregate buckets follow
 the server's local calendar. SQLite retains the original `value_c` column name
 for both temperature and RPM values; interpret values using sensor metadata.
+
+## Remote access (Tailscale)
+
+Whenever the logger runs, the dashboard is also served on port **7777** to other
+devices on your Tailscale network. From a phone or laptop signed in to the same
+tailnet, open `http://<this-mac's-tailscale-name>:7777`, for example
+`http://mac-studio:7777`. The Status page lists the exact addresses.
+
+- The remote port listens only on this Mac's Tailscale addresses (100.64.0.0/10),
+  never on Wi-Fi, Ethernet, or the internet. Traffic is encrypted by Tailscale.
+- The logger checks every 30 seconds and follows Tailscale as it connects,
+  disconnects, or changes address. If the port is busy, the Status page says so
+  and the logger keeps retrying.
+- The dashboard is read-only and has no sign-in, so anyone on your tailnet who
+  can reach this Mac can view it. Set `REMOTE_PORT=0` to turn remote access off.
+- The local window and `http://127.0.0.1:49173` are unchanged. The remote port
+  comes from `config.remotePort` in `package.json`.
+
+The layout adapts to the screen: phones get compact chart gutters, larger touch
+targets, and safe-area padding; wide desktops (1700 px and up) place the
+real-time and long-term chart groups side by side. A web app manifest and icons
+let you add the page to a phone's home screen, where it opens without browser
+chrome. There is no offline mode: the page needs the logger to be reachable.
 
 ## Build and tests
 
@@ -182,9 +208,9 @@ window. The logger restarts after an exit or crash. The window restarts after a
 crash but stays closed after a normal close/quit. This runs while logged in;
 it is not a system service before login, and sleeping Macs cannot collect samples.
 
-The default port is **49173**, taken from `package.json` by the server, app build,
+The default local port is **49173**, taken from `package.json` by the server, app build,
 and service installer. It binds only to `127.0.0.1`, away from usual development
-ports. A database lock prevents duplicate loggers even on different ports, and a
+ports; Tailscale devices use the separate remote port described above. A database lock prevents duplicate loggers even on different ports, and a
 second server on the same address/port exits before sampling. launchd maintains
 one managed process. Stale locks recover after a crash (typically 10–20 seconds). Port conflicts are reported in the service logs.
 Manual `PORT` overrides are for development; the installed window/service use

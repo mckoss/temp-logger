@@ -27,7 +27,7 @@
     "app": "node scripts/service.js open"
   },
   "type": "module",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "devDependencies": {
     "@playwright/test": "^1.49.1"
   },
@@ -42,6 +42,7 @@
     "macos-temperature-sensor": true
   },
   "config": {
-    "port": 49173
+    "port": 49173,
+    "remotePort": 7777
   }
 }

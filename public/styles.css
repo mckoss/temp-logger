@@ -376,3 +376,23 @@ select { background: var(--panel); color: var(--text); border: 1px solid var(--b
 #zone-legend { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; margin-top: 0.5rem; }
 #zone-legend > span { display: inline-flex; align-items: center; gap: 0.4rem; }
 .zone-swatch { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 2px; }
+
+/* Phones: tighter gutters and room for the notch, home indicator, and rounded corners. */
+.topbar { padding-top: calc(1.25rem + env(safe-area-inset-top)); padding-left: calc(1.5rem + env(safe-area-inset-left)); padding-right: calc(1.5rem + env(safe-area-inset-right)); }
+main { padding-left: calc(1.5rem + env(safe-area-inset-left)); padding-right: calc(1.5rem + env(safe-area-inset-right)); }
+footer { padding-bottom: calc(1.25rem + env(safe-area-inset-bottom)); }
+@media (max-width: 640px) {
+  .topbar { padding: calc(0.9rem + env(safe-area-inset-top)) calc(0.9rem + env(safe-area-inset-right)) 0.9rem calc(0.9rem + env(safe-area-inset-left)); gap: 0.6rem; }
+  main { padding: 0.9rem calc(0.75rem + env(safe-area-inset-right)) 0.9rem calc(0.75rem + env(safe-area-inset-left)); gap: 0.9rem; }
+  .panel { padding: 0.9rem 0.75rem; }
+  .btn, .ranges button, .chip { min-height: 36px; }
+  .status-details { grid-template-columns: 1fr; gap: 0.15rem 0; }
+  .status-details dd { margin-bottom: 0.6rem; }
+}
+/* Wide desktops: real-time and long-term chart groups sit side by side. */
+@media (min-width: 1700px) {
+  main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  main > * { grid-column: 1 / -1; }
+  main > .panel-half { grid-column: auto; }
+}
+.status-details a { color: var(--amber); }
