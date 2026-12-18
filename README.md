@@ -53,7 +53,9 @@ instructions; real mode never silently substitutes demo data.
   in this browser. Stored readings and API values always remain in Celsius.
 - Two groups, each stacking **Temperatures → Utilization → Memory → Fans → Power**. Every plot has
   exactly one independent y-axis. Plot edges and time limits align; only the
-  bottom plot displays the time axis. Hovering shares a vertical cursor.
+  bottom plot displays the time axis. Click or tap a plot for a value readout
+  and a vertical cursor shared across the group; both stay for five seconds, then
+  fade out so they never keep covering the plot. Hovering shows nothing.
 - Real time: five-second live updates, one hour of in-memory recent readings,
   and saved history over 1H–30D. Temperatures occupy twice the fan plot height.
   Power shows live watts and time-weighted saved interval averages.

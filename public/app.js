@@ -238,19 +238,65 @@ const SENSOR_KINDS = ['temperature', 'utilization', 'memory', 'fans'];
 const KIND_TITLES = { temperature: 'Temperatures', utilization: 'CPU / GPU utilization', memory: 'Memory', fans: 'Fans', power: 'Power' };
 const chartId = (group, kind) => kind === 'temperature' ? `${group}-chart` : `${group}-${kind}`;
 const groupSensors = kind => sensorList.filter(sensor => kind === 'temperature' ? ['cpu', 'gpu'].includes(sensor) : kind === 'utilization' ? ['cpu_load', 'gpu_load'].includes(sensor) : kind === 'memory' ? ['mem_used', 'swap_used'].includes(sensor) : sensorUnit(sensor) === 'RPM');
+// Readouts appear on a click or tap, stay fully visible, then fade out so they never
+// keep covering the plot. One readout (tooltip + shared cursor line) per chart group.
+const READOUT_HOLD_MS = 5000, READOUT_FADE_MS = 500;
 const cursorTimes = {};
+const readouts = {}; // group -> { shownAt, hold, frame }
+function readoutOpacity(group, now = performance.now()) {
+  const shownAt = readouts[group]?.shownAt;
+  if (shownAt == null) return 0;
+  return Math.max(0, Math.min(1, 1 - (now - shownAt - READOUT_HOLD_MS) / READOUT_FADE_MS));
+}
+function drawGroup(group) {
+  for (const entry of Object.values(charts)) if (entry.group === group) entry.chart.draw();
+}
+function clearReadout(group) {
+  const state = readouts[group];
+  if (state) { clearTimeout(state.hold); cancelAnimationFrame(state.frame); }
+  delete readouts[group];
+  cursorTimes[group] = null;
+  for (const entry of Object.values(charts)) {
+    if (entry.group !== group) continue;
+    entry.chart.setActiveElements([]);
+    entry.chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+    entry.chart.update('none');
+  }
+}
+function showReadout(group) {
+  const previous = readouts[group];
+  if (previous) { clearTimeout(previous.hold); cancelAnimationFrame(previous.frame); }
+  const state = readouts[group] = { shownAt: performance.now() };
+  const fade = () => {
+    if (readouts[group] !== state) return;
+    if (readoutOpacity(group) <= 0) return clearReadout(group);
+    drawGroup(group);
+    state.frame = requestAnimationFrame(fade);
+  };
+  state.hold = setTimeout(fade, READOUT_HOLD_MS);
+}
 const sharedCursor = {
   id: 'sharedCursor',
   afterEvent(chart, args) {
+    if (args.event.type !== 'click') return;
     const group = chart.$group;
-    cursorTimes[group] = args.event.type === 'mouseout' || !args.inChartArea ? null : chart.scales.x.getValueForPixel(args.event.x);
-    for (const entry of Object.values(charts)) if (entry.group === group) entry.chart.draw();
+    // Only the clicked chart keeps a tooltip; the cursor line spans the whole group.
+    for (const entry of Object.values(charts)) if (entry.group === group && entry.chart !== chart) entry.chart.tooltip.setActiveElements([], { x: 0, y: 0 });
+    if (!args.inChartArea) return clearReadout(group);
+    cursorTimes[group] = chart.scales.x.getValueForPixel(args.event.x);
+    showReadout(group);
+    drawGroup(group);
+  },
+  beforeTooltipDraw(chart, args) {
+    const opacity = readoutOpacity(chart.$group);
+    if (opacity <= 0) return false;
+    args.tooltip.opacity = opacity;
   },
   afterDraw(chart) {
-    const time = cursorTimes[chart.$group];
-    if (time == null || !chart.chartArea) return;
+    const time = cursorTimes[chart.$group], opacity = readoutOpacity(chart.$group);
+    if (time == null || opacity <= 0 || !chart.chartArea) return;
     const x = chart.scales.x.getPixelForValue(time), { top, bottom } = chart.chartArea;
-    chart.ctx.save(); chart.ctx.strokeStyle = '#b1bac4'; chart.ctx.setLineDash([3, 3]);
+    chart.ctx.save(); chart.ctx.globalAlpha = opacity; chart.ctx.strokeStyle = '#b1bac4'; chart.ctx.setLineDash([3, 3]);
     chart.ctx.beginPath(); chart.ctx.moveTo(x, top); chart.ctx.lineTo(x, bottom); chart.ctx.stroke(); chart.ctx.restore();
   },
 };
@@ -301,9 +347,11 @@ function chartOptions(group, kind) {
   if (kind === 'utilization') { y.min = 0; y.max = 100; }
   return {
     responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+    events: ['click'],
     layout: { padding: { right: 12 } },
     interaction: { mode: 'nearest', axis: 'x', intersect: false },
     plugins: { legend: { display: false }, tooltip: {
+      animation: false,
       filter: item => !item.dataset.band || item.dataset.band === 'avg',
       callbacks: {
         title: items => items.length ? fullLabel(items[0].parsed.x) : '',

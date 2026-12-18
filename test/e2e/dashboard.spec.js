@@ -307,3 +307,40 @@ test('phones get compact chart gutters and wide desktops place the chart groups 
   expect(panels[0].right).toBeLessThan(panels[1].left);
   await expect.poll(() => page.evaluate(() => Chart.getChart('history-chart').chartArea.left)).toBeGreaterThan(90);
 });
+
+test('chart readouts appear on click, stay opaque for five seconds, then fade out and stop covering the plot', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1400 });
+  const ts = Date.now() - 600000;
+  await page.route('**/api/live', route => route.fulfill({ json: { series: {}, power: {} } }));
+  await page.route('**/api/history?*', route => route.fulfill({ json: { series: {
+    cpu: [{ ts, value_c: 50 }, { ts: ts + 300000, value_c: 60 }], cpu_load: [{ ts, value_c: 75 }, { ts: ts + 300000, value_c: 25 }],
+  } } }));
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => Chart.getChart('history-chart')?.data.datasets[0]?.data.length)).toBe(2);
+  const state = () => page.evaluate(() => {
+    const chart = Chart.getChart('history-chart'), other = Chart.getChart('history-utilization');
+    return { tips: chart.tooltip.getActiveElements().length, otherTips: other.tooltip.getActiveElements().length, cursor: cursorTimes.history != null, opacity: readoutOpacity('history') };
+  });
+  const canvas = page.locator('#history-chart');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height / 2);
+  await page.waitForTimeout(250);
+  expect(await state()).toEqual({ tips: 0, otherTips: 0, cursor: false, opacity: 0 });
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  const shownAt = Date.now();
+  await expect.poll(async () => (await state()).tips).toBeGreaterThan(0);
+  expect(await state()).toMatchObject({ otherTips: 0, cursor: true, opacity: 1 });
+  await page.waitForTimeout(Math.max(0, 4500 - (Date.now() - shownAt)));
+  expect(await state()).toMatchObject({ cursor: true, opacity: 1 });
+  await expect.poll(async () => (await state()).opacity, { intervals: [25] }).toBeLessThan(1);
+  expect(Date.now() - shownAt).toBeGreaterThanOrEqual(5000);
+  await expect.poll(state, { timeout: 3000 }).toEqual({ tips: 0, otherTips: 0, cursor: false, opacity: 0 });
+  expect(Date.now() - shownAt).toBeLessThan(7500);
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height / 2);
+  await expect.poll(async () => (await state()).tips).toBeGreaterThan(0);
+  const utilization = await page.locator('#history-utilization').boundingBox();
+  await page.mouse.click(utilization.x + utilization.width * 0.6, utilization.y + utilization.height / 2);
+  await expect.poll(state).toMatchObject({ tips: 0, cursor: true, opacity: 1 });
+  expect((await state()).otherTips).toBeGreaterThan(0);
+});
