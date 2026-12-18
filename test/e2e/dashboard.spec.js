@@ -286,3 +286,24 @@ test('redraw restores a lost Retina canvas transform even when dimensions have n
   expect(scales).toHaveLength(10);
   for (const scale of scales) expect(scale).toEqual({ x: 2, y: 2, ratio: 2, sameSize: true });
 });
+
+test('phones get compact chart gutters and wide desktops place the chart groups side by side', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect.poll(() => page.evaluate(() => Chart.getChart('history-chart')?.chartArea?.left)).toBeLessThan(70);
+  const phone = await page.evaluate(() => ({
+    titles: Object.values(Chart.instances).map(chart => Object.values(chart.options.scales).some(scale => scale.title?.display)),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    lefts: [...new Set(Object.values(Chart.instances).filter(chart => chart.canvas.id.startsWith('history')).map(chart => chart.chartArea.left))],
+  }));
+  expect(phone.titles.every(shown => !shown)).toBe(true);
+  expect(phone.overflow).toBe(0);
+  expect(phone.lefts).toHaveLength(1);
+  await page.setViewportSize({ width: 1920, height: 1200 });
+  await expect.poll(() => page.evaluate(() => Chart.getChart('history-chart').options.scales.temperature.title.display)).toBe(true);
+  const panels = await page.locator('.panel-half').evaluateAll(elements => elements.map(element => { const rect = element.getBoundingClientRect(); return { top: rect.top, left: rect.left, right: rect.right }; }));
+  expect(panels).toHaveLength(2);
+  expect(panels[0].top).toBe(panels[1].top);
+  expect(panels[0].right).toBeLessThan(panels[1].left);
+  await expect.poll(() => page.evaluate(() => Chart.getChart('history-chart').chartArea.left)).toBeGreaterThan(90);
+});

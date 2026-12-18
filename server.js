@@ -4,7 +4,7 @@
 //   node server.js          # real sensors (npm-managed native backend)
 //   node server.js --demo   # synthetic data, for preview/testing
 //
-// Config via env: HOST, PORT, INTERVAL_MS, DB_PATH, RETENTION_DAYS.
+// Config via env: HOST, PORT, REMOTE_PORT, REMOTE_HOST, INTERVAL_MS, DB_PATH, RETENTION_DAYS.
 
 import express from 'express';
 import { readFileSync } from 'node:fs';
@@ -19,6 +19,7 @@ import { createThermalMonitor } from './lib/thermal.js';
 import { createLogger } from './lib/logger.js';
 import { createWorkloadMonitor, WORKLOAD_META } from './lib/workload.js';
 import { createMemoryMonitor, MEMORY_META } from './lib/memory.js';
+import { createRemoteAccess } from './lib/remote.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -26,6 +27,9 @@ const { version, config } = JSON.parse(readFileSync(join(__dirname, 'package.jso
 const DEMO = process.argv.includes('--demo');
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = numberOption(process.env.PORT, 'PORT', config.port, { min: 1, max: 65535 });
+// Second listener for other devices: Tailscale addresses only unless REMOTE_HOST is set. 0 disables it.
+const REMOTE_PORT = numberOption(process.env.REMOTE_PORT, 'REMOTE_PORT', DEMO ? 0 : config.remotePort, { min: 0, max: 65535 });
+const REMOTE_HOST = process.env.REMOTE_HOST || null;
 const INTERVAL_MS = numberOption(process.env.INTERVAL_MS, 'INTERVAL_MS', DEMO ? 5000 : 300000, { min: 1, max: 2147483647 });
 const DB_PATH = process.env.DB_PATH || join(__dirname, 'data', DEMO ? 'demo.db' : 'temps.db');
 const RETENTION_DAYS = numberOption(process.env.RETENTION_DAYS, 'RETENTION_DAYS', 90, { min: 0.001, max: 36500, integer: false });
@@ -97,6 +101,7 @@ app.get('/api/status', asyncHandler(async (req, res) => {
     memory: memory.status(),
     thermal: thermal.status(),
     power: power.status(),
+    remote: remote.status(),
     rows: db.rowCount(),
     retentionDays: RETENTION_DAYS,
     serverTime: Date.now(),
@@ -209,12 +214,15 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.status === 400 ? err.message : 'internal error' });
 });
 
+const remote = createRemoteAccess({ app, port: REMOTE_PORT, host: REMOTE_HOST });
+
 const server = app.listen(PORT, HOST, () => {
   power.start();
   workload.start();
   memory.start();
   thermal.start();
   logger.start();
+  remote.start();
   console.log(`[temp-logger] backend : ${backend.name}`);
   console.log(`[temp-logger] dashboard: http://${HOST}:${PORT}`);
   if (backend.hint) console.log(`[temp-logger] setup   : ${backend.hint}`);
@@ -223,6 +231,7 @@ const server = app.listen(PORT, HOST, () => {
 server.on('error', async err => {
   console.error(`[temp-logger] ${err.code === 'EADDRINUSE' ? 'Another instance is already using this address and port' : err.message}`);
   clearInterval(purgeTimer);
+  await remote.stop();
   await logger.stop();
   await workload.stop();
   await memory.stop();
@@ -238,6 +247,7 @@ async function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
   clearInterval(purgeTimer);
+  await remote.stop();
   await logger.stop();
   await workload.stop();
   await memory.stop();

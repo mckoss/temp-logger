@@ -225,6 +225,13 @@ const temperatureZones = {
   },
 };
 
+// Phones get a narrower axis gutter and no rotated axis titles; plot headings name each plot.
+const compactQuery = matchMedia('(max-width: 640px)');
+const compactLayout = () => compactQuery.matches;
+const axisWidth = () => compactLayout() ? 54 : 92;
+compactQuery.addEventListener('change', () => {
+  for (const { chart, kind } of Object.values(charts)) { chart.options.scales[kind].title.display = !compactLayout(); chart.update('none'); }
+});
 // Independent vertical scales, with exactly aligned plot areas and time bounds.
 const GROUP_KINDS = ['temperature', 'utilization', 'memory', 'fans', 'power'];
 const SENSOR_KINDS = ['temperature', 'utilization', 'memory', 'fans'];
@@ -272,10 +279,10 @@ const sensorRanges = {
 function chartOptions(group, kind) {
   const trends = group === 'trend';
   const y = {
-    type: 'linear', position: 'left', afterFit: scale => { scale.width = 92; },
+    type: 'linear', position: 'left', afterFit: scale => { scale.width = axisWidth(); },
     ticks: { color: '#8b949e', maxTicksLimit: kind === 'temperature' ? 7 : 4, callback: value => kind === 'power' && trends ? value.toLocaleString(undefined, { maximumSignificantDigits: 3 }) : Number(value.toFixed(2)).toLocaleString() },
     grid: { color: 'rgba(48,54,61,0.55)' },
-    title: { display: true, color: '#8b949e', text: kind === 'temperature' ? `Temperature (${temperatureUnit}) · Temp Zones` : kind === 'utilization' ? 'Utilization (%)' : kind === 'memory' ? 'Memory (GB)' : kind === 'fans' ? 'Fans (RPM)' : trends ? 'Energy (kWh)' : 'Power (W)' },
+    title: { display: !compactLayout(), color: '#8b949e', text: kind === 'temperature' ? `Temperature (${temperatureUnit}) · Temp Zones` : kind === 'utilization' ? 'Utilization (%)' : kind === 'memory' ? 'Memory (GB)' : kind === 'fans' ? 'Fans (RPM)' : trends ? 'Energy (kWh)' : 'Power (W)' },
   };
   if (kind === 'temperature') {
     y.suggestedMin = displayValue(30, '°C'); y.suggestedMax = displayValue(80, '°C');

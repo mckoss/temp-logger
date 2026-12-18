@@ -17,6 +17,9 @@ Follow Mike's global AGENTS.md guidance. This repository adds:
   login agents pointing at a temporary feature worktree; install from primary main.
 - Default app port comes from `package.json` config.port. Keep the native window
   and launchd service aligned with it.
+- Remote access uses config.remotePort and must bind only to Tailscale addresses
+  by default, never 0.0.0.0. The dashboard has no authentication; keep every
+  remotely reachable route read-only. Tests and demo mode keep it off.
 - Stored temperatures and API temperatures are Celsius; F/C is display-only.
 - Workload is sampled in memory every second; summaries persist at the thermal
   interval. CPU percentages are normalized across all cores.

@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/icons/icon-180.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Thermals" />
 <meta name="theme-color" content="#0d1117" />
 <title>Mac Thermals</title>
 <link rel="stylesheet" href="/styles.css" />
@@ -71,7 +78,7 @@
       <p id="zone-error" role="status" class="fine"></p>
     </details>
 
-    <section class="panel">
+    <section class="panel panel-half">
       <div class="panel-head">
         <h2>Real time</h2>
         <div class="ranges" id="ranges" role="group" aria-label="Time range"></div>
@@ -81,7 +88,7 @@
       <div id="history-charts"></div>
     </section>
 
-    <section class="panel">
+    <section class="panel panel-half">
       <div class="panel-head">
         <h2>Long-term trends <span class="h2-sub">min / max band &amp; average</span></h2>
         <div class="ranges" id="trend-ranges" role="group" aria-label="Trend range"></div>
